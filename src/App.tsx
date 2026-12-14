@@ -56,7 +56,7 @@ export function App() {
         <h1>RepoTalk</h1>
         <p className="lead">
           Ask questions about any public GitHub repository. The answers run on <strong>your own</strong> ChatGPT,
-          Claude, Gemini or OpenRouter account through <a href="https://github.com/tensorpass/aiconnect">AI Connect</a>,
+          Gemini or OpenRouter account through <a href="https://github.com/tensorpass/aiconnect">AI Connect</a>,
           so this site holds no API key and pays nothing per answer.
         </p>
         <form className="repo-form" onSubmit={submit}>
