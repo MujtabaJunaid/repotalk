@@ -2,7 +2,7 @@
 
 Chat with any public GitHub repository, on **your own** AI account.
 
-RepoTalk is a small static site built on [AI Connect](https://github.com/tensorpass/aiconnect), the open source SDK from TensorPass. The answers run on the visitor's own ChatGPT, Claude, Gemini, Grok or OpenRouter account through [AI Wallet](https://tensorpass.app/wallet), so the site holds no provider key, has no backend, and pays nothing per answer.
+RepoTalk is a small static site built on [AI Connect](https://github.com/tensorpass/aiconnect), the open source SDK from TensorPass. The answers run on the visitor's own ChatGPT, Gemini, Grok or OpenRouter account through [AI Wallet](https://tensorpass.app/wallet), so the site holds no provider key, has no backend, and pays nothing per answer.
 
 **Live:** https://mujtabajunaid.github.io/repotalk/
 
