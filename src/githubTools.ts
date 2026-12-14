@@ -105,11 +105,9 @@ export class GitHubRepoTools implements ToolSource {
   }
 
   private fileTree(signal?: AbortSignal): Promise<{ entries: TreeEntry[]; truncated: boolean }> {
-    this.tree ??= this.repoInfo(signal).then(async (info) => {
-      const data = await getJson<{ tree: TreeEntry[]; truncated: boolean }>(
-        `${API}/repos/${this.slug}/git/trees/${encodeURIComponent(info.defaultBranch)}?recursive=1`, signal);
-      return { entries: data.tree.filter((entry) => entry.type !== 'commit'), truncated: data.truncated };
-    });
+    this.tree ??= getJson<{ tree: TreeEntry[]; truncated: boolean }>(
+      `${API}/repos/${this.slug}/git/trees/HEAD?recursive=1`, signal,
+    ).then((data) => ({ entries: data.tree.filter((entry) => entry.type !== 'commit'), truncated: data.truncated }));
     this.tree.catch(() => { this.tree = undefined; });
     return this.tree;
   }
@@ -191,28 +189,40 @@ export class GitHubRepoTools implements ToolSource {
     }
   }
 
-  private async overview(signal?: AbortSignal): Promise<string> {
-    const info = await this.repoInfo(signal);
-    let readme = '(no README)';
-    const response = await fetch(`${API}/repos/${this.slug}/readme`, {
-      headers: { Accept: 'application/vnd.github.raw+json' }, signal,
-    });
-    if (response.ok) {
-      readme = clip(await response.text(), MAX_README_CHARS);
+  // The README comes from raw.githubusercontent.com, which GitHub does not count against the API limit, so the
+  // overview still has it when the API is rate limiting this browser.
+  private async readme(signal?: AbortSignal): Promise<string> {
+    for (const name of ['README.md', 'readme.md', 'README.rst', 'README', 'Readme.md', 'README.markdown']) {
+      const response = await fetch(`${RAW}/${this.slug}/HEAD/${name}`, { signal });
+      if (response.ok) {
+        return clip(await response.text(), MAX_README_CHARS);
+      }
     }
-    return [
-      `Repository: ${info.fullName} (https://github.com/${info.fullName})`,
-      `Description: ${info.description ?? 'none'}`,
-      `Main language: ${info.language ?? 'unknown'}`,
-      `Stars: ${info.stars}, forks: ${info.forks}`,
-      `Licence: ${info.license ?? 'none given'}`,
-      `Topics: ${info.topics.join(', ') || 'none'}`,
-      `Homepage: ${info.homepage ?? 'none'}`,
-      `Default branch: ${info.defaultBranch}, last push ${info.pushedAt}`,
-      '',
-      'README:',
-      readme,
-    ].join('\n');
+    return '(no README found at the top of the repository)';
+  }
+
+  private async overview(signal?: AbortSignal): Promise<string> {
+    const readme = await this.readme(signal);
+    let details: string[];
+    try {
+      const info = await this.repoInfo(signal);
+      details = [
+        `Repository: ${info.fullName} (https://github.com/${info.fullName})`,
+        `Description: ${info.description ?? 'none'}`,
+        `Main language: ${info.language ?? 'unknown'}`,
+        `Stars: ${info.stars}, forks: ${info.forks}`,
+        `Licence: ${info.license ?? 'none given'}`,
+        `Topics: ${info.topics.join(', ') || 'none'}`,
+        `Homepage: ${info.homepage ?? 'none'}`,
+        `Default branch: ${info.defaultBranch}, last push ${info.pushedAt}`,
+      ];
+    } catch (error) {
+      if (!(error instanceof GitHubError)) {
+        throw error;
+      }
+      details = [`Repository: ${this.slug} (https://github.com/${this.slug})`, `Details unavailable: ${error.message}`];
+    }
+    return [...details, '', 'README:', readme].join('\n');
   }
 
   private async list(path: string, recursive: boolean, signal?: AbortSignal): Promise<string> {
@@ -258,8 +268,7 @@ export class GitHubRepoTools implements ToolSource {
     if (!file) {
       return 'Give the path of a file.';
     }
-    const info = await this.repoInfo(signal);
-    const url = `${RAW}/${this.slug}/${encodeURIComponent(info.defaultBranch)}/${file.split('/').map(encodeURIComponent).join('/')}`;
+    const url = `${RAW}/${this.slug}/HEAD/${file.split('/').map(encodeURIComponent).join('/')}`;
     const response = await fetch(url, { signal });
     if (response.status === 404) {
       return `No file at "${file}". Use find_files or list_files to get the exact path.`;
